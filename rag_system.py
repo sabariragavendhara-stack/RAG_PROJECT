@@ -9,12 +9,47 @@ import faiss
 # ---------------------------
 documents = [
     "If system is slow, restart the computer",
-    "Password reset can be done using company portal",
-    "If internet is not working, check router connection",
-    "Install antivirus if malware is detected",
+    "Close unused applications to improve system performance",
+    "Update operating system regularly for better performance",
+    "If computer hangs frequently, check for malware",
+    "Install antivirus and run full system scan",
+
+    "Password reset can be done using company self-service portal",
+    "If account is locked, wait 15 minutes or contact IT support",
+    "Use strong passwords with letters numbers and symbols",
+    "Do not share your password with anyone",
+
+    "If internet is not working, check router and LAN cable",
+    "Restart the router if network connection is slow",
+    "Check VPN connection if company network is not accessible",
+    "Ensure WiFi is enabled on your device",
+
+    "Reinstall application if it is not opening",
+    "Clear cache if software is running slowly",
+    "Update the software to the latest version",
+    "Check system requirements before installing software",
+
     "Clear browser cache if website is not loading",
-    "Update system if software is outdated",
-    "Check LAN cable if network is disconnected"
+    "Disable browser extensions if pages are slow",
+    "Update browser to latest version",
+    "Try opening the website in another browser",
+
+    "Check power cable if computer is not turning on",
+    "Reconnect keyboard or mouse if not working",
+    "Update drivers if hardware is not detected",
+    "Check printer connection if printing fails",
+
+    "Check internet connection if email is not syncing",
+    "Verify email settings if unable to send or receive emails",
+    "Clear mailbox storage if inbox is full",
+
+    "Do not click unknown email links to avoid phishing",
+    "Lock your system when leaving your desk",
+    "Install security updates regularly",
+
+    "Restart the system to fix temporary issues",
+    "Contact IT helpdesk if problem persists",
+    "Create a support ticket for unresolved issues"
 ]
 
 # ---------------------------
@@ -46,43 +81,40 @@ def is_noise(query):
 # ---------------------------
 # Part 5: Hybrid Search (R1)
 # ---------------------------
-def hybrid_search(query, top_k=2):
+def hybrid_search(query, top_k=3):
+    # Semantic search using FAISS
     query_embedding = model.encode([query])
-    D, I = index.search(np.array(query_embedding), top_k)
+    distances, indices = index.search(np.array(query_embedding), top_k)
 
+    # Convert distance to similarity score
+    semantic_scores = 1 / (1 + distances[0])
+
+    # Keyword search
     query_tfidf = vectorizer.transform([query])
     keyword_scores = (tfidf_matrix @ query_tfidf.T).toarray().flatten()
 
     results = []
-    for i in range(len(documents)):
-        semantic_score = 1 / (1 + np.linalg.norm(doc_embeddings[i] - query_embedding))
-        keyword_score = keyword_scores[i]
-        hybrid_score = semantic_score + keyword_score
-        results.append((i, hybrid_score))
+    for i, idx in enumerate(indices[0]):
+        hybrid_score = semantic_scores[i] + keyword_scores[idx]
+        results.append((idx, hybrid_score))
 
+    # Sort by hybrid score
     results = sorted(results, key=lambda x: x[1], reverse=True)
-    return results[:top_k]
+    return results
 
 # ---------------------------
 # Part 6: Strict Threshold (R2)
 # ---------------------------
-THRESHOLD = 0.5
+THRESHOLD = 0.9
 
 def strict_filter(results):
-    filtered = []
-    for idx, score in results:
-        if score >= THRESHOLD:
-            filtered.append((idx, score))
-    return filtered
+    return [(idx, score) for idx, score in results if score >= THRESHOLD]
 
 # ---------------------------
 # Part 7: Citation Scoring (R3)
 # ---------------------------
 def get_citations(results):
-    citations = []
-    for idx, score in results:
-        citations.append((documents[idx], round(score, 3)))
-    return citations
+    return [(documents[idx], round(score, 3)) for idx, score in results]
 
 # ---------------------------
 # Part 8: Latency Logging (R4)
@@ -109,7 +141,6 @@ def rag_system(query):
 
     end_time = time.time()
     print(f"Latency: {end_time - start_time:.3f} seconds")
-
 
 # ---------------------------
 # Part 9: Test
